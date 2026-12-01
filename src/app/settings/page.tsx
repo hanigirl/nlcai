@@ -45,7 +45,8 @@ import {
 } from "@/components/identity-gap-dialog"
 import { ConfirmModal } from "@/components/confirm-modal"
 import { ScheduleSettings } from "@/components/schedule-settings"
-import { useExamplesInLanguage, useMultinetwork, useQaFixes1112, useScheduleAllA } from "@/lib/use-scheduling-access"
+import { useExamplesInLanguage, useExportData, useMultinetwork, useQaFixes1112, useScheduleAllA } from "@/lib/use-scheduling-access"
+import { ExportDataPanel } from "@/components/export-data-panel"
 import { brandTerms } from "@/lib/brand-terms"
 import { DriveFoldersSettings } from "@/components/drive-folder-review"
 import { getCurrentUser } from "@/lib/supabase/current-user"
@@ -60,7 +61,7 @@ const GOOGLE_FONTS = [
   "Plus Jakarta Sans", "Figtree", "Geist", "Satoshi",
 ]
 
-type SettingsTab = "connections" | "business" | "products" | "creators" | "media" | "schedule"
+type SettingsTab = "connections" | "business" | "products" | "creators" | "media" | "schedule" | "export"
 
 // Stitch parse-identity's response into a CoreIdentityValues for popup prefill.
 function buildCoreIdentityFromResponse(
@@ -179,6 +180,7 @@ const SUB_SECTIONS: Record<SettingsTab, { id: string; label: string; icon: typeo
   ],
   // Schedule settings — the same component as the calendar's ⚙ modal.
   schedule: [],
+  export: [],
   media: [
     // The brand itself (colours, fonts, graphic elements) and how it looks in
     // use (examples per format) are separate pages; the analysis on the first
@@ -207,6 +209,7 @@ function SettingsPageInner() {
   const scheduleAllGate = useScheduleAllA() // null while the gate is still loading
   const scheduleAllA = scheduleAllGate === true
   const multinetworkOn = useMultinetwork() === true
+  const exportGate = useExportData() // null while the gate is still loading
   const initialTab = (searchParams.get("tab") as SettingsTab) || "connections"
   // Settings → מדיה → "מדיה מ-Google Drive": one shared folder per kind of
   // media, read on the canvas by "מדיה משלכם מ Google Drive" (Hani, 2026-10-22).
@@ -240,7 +243,8 @@ function SettingsPageInner() {
   // outside it lands on the first tab instead of an empty panel.
   useEffect(() => {
     if (scheduleAllGate === false && activeTab === "schedule") setActiveTab("connections")
-  }, [scheduleAllGate, activeTab])
+    if (exportGate === false && activeTab === "export") setActiveTab("connections")
+  }, [scheduleAllGate, exportGate, activeTab])
   const [activeSubSection, setActiveSubSection] = useState<string>(resolvedSub)
   const [activeMediaSection, setActiveMediaSection] = useState<MediaSection>(
     initialTab === "media" ? (resolvedSub as MediaSection) : "visual",
@@ -1001,6 +1005,8 @@ function SettingsPageInner() {
     // Schedule settings — the calendar's ⚙ modal, as a page (Hani, 2026-10-29).
     // Hani only while the schedule-all redesign is hers alone.
     ...(scheduleAllA ? [{ id: "schedule" as const, label: "תזמון" }] : []),
+    // Export everything as a ZIP for Claude (Hani + Nataliya, 2026-12-01).
+    ...(exportGate === true ? [{ id: "export" as const, label: "ייצוא נתונים" }] : []),
   ]
 
   // Reset the sub-section when the tab ACTUALLY changes — never on mount.
@@ -1411,6 +1417,7 @@ function SettingsPageInner() {
 
             {/* ==================== SCHEDULE TAB ==================== */}
             {activeTab === "schedule" && scheduleAllA && <ScheduleSettings />}
+            {activeTab === "export" && exportGate === true && <ExportDataPanel />}
 
             {/* ==================== MEDIA TAB ==================== */}
             {activeTab === "media" && (

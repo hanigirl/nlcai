@@ -235,3 +235,15 @@ export function afterGenChoices(email: string | null | undefined): boolean {
   // Open to every signed-in user at launch (Hani, 2026-11-16); AFTER_GEN_EMAILS kept for reference.
   return !!email
 }
+
+/**
+ * "ייצוא הנתונים שלי" (Hani, 2026-12-01): Settings → ייצוא נתונים downloads
+ * business, products, hooks and posts (with the media we host) as one ZIP for
+ * Claude on the user's own computer (lib/export/build-export). Hani + Nataliya
+ * while they test it; the export reads only through the user's own session.
+ */
+export const EXPORT_DATA_EMAILS = ["hanigirl@gmail.com", "nataliya@nataliyarey.com", "hanigirl+qa@gmail.com"]
+
+export function canExportData(email: string | null | undefined): boolean {
+  return !!email && EXPORT_DATA_EMAILS.includes(email.toLowerCase())
+}

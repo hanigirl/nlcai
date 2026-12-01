@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { getCurrentUser } from "@/lib/supabase/current-user"
 import { canUseDescription, canUseFormatCards, canUseFormatGap, canUseMultinetwork, canUsePreview, canUseScheduleAllA, canUseScheduling } from "@/lib/scheduling-access"
-import { afterGenChoices, canCopyStructure, canEditOwnBRollCaption, driveInBRoll, examplesInLanguage, qaFixes1112, canOwnMediaText, canTalkingHeadAi, canPlaceRefs, canUseAiChat, canUseEditAgent } from "@/lib/feature-access"
+import { afterGenChoices, canExportData, canCopyStructure, canEditOwnBRollCaption, driveInBRoll, examplesInLanguage, qaFixes1112, canOwnMediaText, canTalkingHeadAi, canPlaceRefs, canUseAiChat, canUseEditAgent } from "@/lib/feature-access"
 
 /** null while the session is read, then true/false. */
 export function useSchedulingAccess(): boolean | null {
@@ -138,4 +138,9 @@ export function useQaFixes1112(): boolean | null {
 /** After-generation choices + undo in the agent (lib/feature-access afterGenChoices). */
 export function useAfterGenChoices(): boolean | null {
   return useEmailGate(afterGenChoices)
+}
+
+/** Settings → ייצוא נתונים (lib/feature-access EXPORT_DATA_EMAILS). */
+export function useExportData(): boolean | null {
+  return useEmailGate(canExportData)
 }
