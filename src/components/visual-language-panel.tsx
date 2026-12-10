@@ -135,6 +135,12 @@ export function VisualLanguagePanel({
   const [linkDraft, setLinkDraft] = useState("")
   const [analyzing, setAnalyzing] = useState(false)
 
+  // ── Unsaved changes tracking ──
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const [showLeaveDialog, setShowLeaveDialog] = useState(false)
+  // Track whether we've finished loading so we don't flag initial data as "unsaved"
+  const loadedRef = useRef(false)
+
   const elementInputRef = useRef<HTMLInputElement>(null)
   const exampleInputRef = useRef<HTMLInputElement>(null)
 
@@ -199,8 +205,28 @@ export function VisualLanguagePanel({
           }),
       )
       setLoading(false)
+      // Mark that initial load is done — subsequent state changes are user edits
+      loadedRef.current = true
     })
   }, [supabase, publicUrl])
+
+  // ── beforeunload warning ──
+  useEffect(() => {
+    if (!hasUnsavedChanges) return
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ""
+    }
+    window.addEventListener("beforeunload", handler)
+    return () => window.removeEventListener("beforeunload", handler)
+  }, [hasUnsavedChanges])
+
+  // ── Mark unsaved when inputs change (after load) ──
+  useEffect(() => {
+    if (!loadedRef.current) return
+    setHasUnsavedChanges(true)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colors, elements, examples])
 
   // ── Colours ──
   // Each colour picks its role; the order IS the role (Hani, 2026-10-29).
@@ -438,6 +464,8 @@ export function VisualLanguagePanel({
         return
       }
       setVisualLanguage(data.visual_language as VisualLanguage)
+      setHasUnsavedChanges(false)
+      toast.success("השפה הוויזואלית נשמרה")
     } catch (err) {
       console.error("[visual-language][analyze]", err)
       toast.error("הניתוח נכשל. נסו שוב.")
@@ -523,6 +551,18 @@ export function VisualLanguagePanel({
         <p className="text-xs text-text-neutral-default">שיניתם דברים מאז הניתוח האחרון. נתחו שוב כדי לעדכן את השפה.</p>
       )}
 
+      {/* ── Unsaved changes strip ── */}
+      {hasUnsavedChanges && !analyzing && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300"
+        >
+          <AlertTriangle className="size-4 shrink-0" aria-hidden />
+          יש שינויים שלא נשמרו
+        </div>
+      )}
+
       <Button
         onClick={analyze}
         disabled={!hasInputs || analyzing || busy}
@@ -531,15 +571,54 @@ export function VisualLanguagePanel({
         {analyzing ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
         {analyzing
           ? bt("מנתח את השפה הוויזואלית...")
-          : visualLanguage
-            ? bt("ניתוח מחדש של שפה ויזואלית")
-            : bt("ניתוח שפה ויזואלית")}
+          : bt("שמירה וניתוח")}
       </Button>
       {analyzing && (
         <p className="text-xs text-text-neutral-default" aria-live="polite">
           זה יכול לקחת עד דקה, במיוחד כשיש קישור לאתר.
         </p>
       )}
+
+      {/* ── Leave without saving dialog ── */}
+      <Dialog open={showLeaveDialog} onOpenChange={setShowLeaveDialog}>
+        <DialogContent dir="rtl" className="max-w-sm p-6 flex flex-col gap-4">
+          <DialogTitle className="text-base font-semibold text-text-primary-default">
+            יש שינויים שלא נשמרו
+          </DialogTitle>
+          <p className="text-sm text-text-neutral-default">
+            לא ניתחתם את השפה הוויזואלית אחרי השינויים האחרונים. אם תצאו עכשיו, השפה לא תתעדכן.
+          </p>
+          <div className="flex flex-col gap-2">
+            <Button
+              className="w-full"
+              onClick={() => {
+                setShowLeaveDialog(false)
+                void analyze()
+              }}
+              disabled={analyzing || !hasInputs}
+            >
+              שמירה וניתוח
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                setHasUnsavedChanges(false)
+                setShowLeaveDialog(false)
+              }}
+            >
+              צא בלי לשמור
+            </Button>
+            <Button
+              variant="ghost"
+              className="w-full"
+              onClick={() => setShowLeaveDialog(false)}
+            >
+              הישאר
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 
